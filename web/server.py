@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hmac
 import json
 import mimetypes
 import os
@@ -49,6 +50,25 @@ from ndara.storage import Store  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 AUDIO_ROOT = ROOT / "data" / "audio"
+
+ADMIN_HEADER = "X-NDARA-Admin-Token"
+SHORTEST_ADMIN_TOKEN = 16
+
+
+def _admin_token() -> str:
+    """The secret of the owner, or nothing when it is unset or too short to protect anything."""
+    token = os.environ.get("NDARA_ADMIN_TOKEN", "").strip()
+    return token if len(token) >= SHORTEST_ADMIN_TOKEN else ""
+
+
+def _file_in(folder: Path, name: str) -> Path | None:
+    """This file of a folder. A name with "..", or an absolute one, must not reach anything else:
+    the keys of the server are a few folders away."""
+    try:
+        path = (folder / name).resolve()
+        return path if path.is_relative_to(folder.resolve()) and path.is_file() else None
+    except (OSError, ValueError):
+        return None
 
 
 class Bus:
@@ -748,6 +768,8 @@ class App:
             "manque": manque,
             "numero": os.environ.get("TWILIO_FROM_NUMBER", ""),
             "adresse_publique": os.environ.get("NDARA_PUBLIC_URL", ""),
+            "cle_exigee": self.tel.name != "null",
+            "cle_reglee": bool(_admin_token()),
             "forme": _forme_identifiants(),
             "campagne": dict(self.campagne),
         }
@@ -802,6 +824,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if ctype.startswith("text/html"):
+            # The dashboard holds the admin token: only our own files may run as scripts there.
+            self.send_header("Content-Security-Policy",
+                             "script-src 'self'; object-src 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -837,8 +863,28 @@ class Handler(BaseHTTPRequestHandler):
         return {k: v[0] for k, v in
                 urllib.parse.parse_qs(raw, keep_blank_values=True).items()}
 
-    def _serve_file(self, path: Path) -> None:
-        if not path.exists() or not path.is_file():
+    def _admin_only(self) -> bool:
+        """Whether this request may place or stop real calls. If not, it has been answered.
+
+        These routes are on a public address, and every call costs money. Without an operator
+        there is nothing to protect, and the simulation asks for nothing.
+        """
+        assert APP is not None
+        if APP.tel.name == "null":
+            return True
+        expected = _admin_token()
+        given = (self.headers.get(ADMIN_HEADER) or "").strip()
+        if expected and hmac.compare_digest(given.encode(), expected.encode()):
+            return True
+        code, raison = (401, "Clé d'administration absente ou fausse.") if expected else (
+            403, "La variable NDARA_ADMIN_TOKEN n'est pas réglée sur le serveur, ou fait moins de "
+                 f"{SHORTEST_ADMIN_TOKEN} caractères. Sans elle, n'importe qui pourrait passer "
+                 "des appels payants : ils sont donc tous refusés.")
+        self._json({"lance": False, "arret": False, "raison": raison}, code)
+        return False
+
+    def _serve_file(self, path: Path | None) -> None:
+        if path is None or not path.is_file():
             self._send(404, b"not found", "text/plain")
             return
         ctype = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
@@ -904,19 +950,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, EXEMPLE_CSV.encode("utf-8"),
                               "text/csv; charset=utf-8")
         if route.startswith("/static/"):
-            return self._serve_file(STATIC / route[len("/static/"):])
+            return self._serve_file(_file_in(STATIC, route[len("/static/"):]))
         if route.startswith("/docs/"):
             # La table de validation de l'auto-audit est citée depuis le
             # tableau de bord : elle doit être lisible sans cloner le dépôt.
-            name = route[len("/docs/"):]
-            if "/" in name or ".." in name:
-                return self._send(404, b"not found", "text/plain")
-            path = ROOT / "docs" / name
-            if not path.is_file():
+            path = _file_in(ROOT / "docs", route[len("/docs/"):])
+            if path is None or path.parent != ROOT / "docs":
                 return self._send(404, b"not found", "text/plain")
             return self._send(200, path.read_bytes(), "text/plain; charset=utf-8")
         if route.startswith("/audio/"):
-            return self._serve_file(AUDIO_ROOT / route[len("/audio/"):])
+            return self._serve_file(_file_in(AUDIO_ROOT, route[len("/audio/"):]))
 
         if route in ("/health", "/healthz"):
             # Les hébergeurs sondent cette route. Elle sert aussi de diagnostic
@@ -1031,12 +1074,17 @@ class Handler(BaseHTTPRequestHandler):
 
         if route == "/api/campagne":
             body = self._read_json()
+            if not self._admin_only():
+                return None
             res = APP.start_campagne(int(body.get("n") or 10),
                                      body.get("questionnaire") or APP.default_qid,
                                      int(body.get("simultanes") or 3))
             return self._json(res, 200 if res.get("lance") else 409)
 
         if route == "/api/campagne/arret":
+            self._read_json()            # a connection closed on unread bytes can lose the answer
+            if not self._admin_only():
+                return None
             return self._json(APP.stop_campagne())
 
         if route == "/api/telephonie/verifier":
@@ -1086,6 +1134,8 @@ class Handler(BaseHTTPRequestHandler):
             # Distinct de la campagne, qui tire au hasard et ne permet donc ni
             # de choisir qui décroche, ni de s'appeler soi-même.
             body = self._read_json()
+            if not self._admin_only():
+                return None
             res = APP.appel_unique(str(body.get("numero") or ""),
                                    body.get("questionnaire") or APP.default_qid,
                                    body.get("langue") or "")
@@ -1312,6 +1362,11 @@ def main() -> None:
     print(f"  transcription   {caps['asr']} ({'branchée' if caps['asr_live'] else 'non branchée → saisie/clavier'})")
     print(f"  codage          {caps['coder']}")
     print(f"  questionnaires  {', '.join(q['id'] for q in caps['questionnaires'])}")
+    if APP.tel.name != "null":
+        print("  appels réels    " + (
+            "réservés à qui a la clé NDARA_ADMIN_TOKEN" if _admin_token() else
+            "REFUSÉS : NDARA_ADMIN_TOKEN est absente, ou fait moins de "
+            f"{SHORTEST_ADMIN_TOKEN} caractères"))
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
 
 

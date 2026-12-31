@@ -84,6 +84,16 @@ class Step:
     raking_var: str | None = None
     corpus_eligible: bool = True     # False pour les questions sensibles
     indicator: str | None = None     # nom de l'indicateur publié
+    why: dict[str, str] | None = None
+    """Approved answer to "why do you ask?", by language. Optional. It is fixed text, like the
+    question: an interviewer who words the reason freely can suggest an answer."""
+    number_phrases: dict[str, dict[str, float]] | None = None
+    """Usual answers that contain no number, by language: {"en": {"every day": 7}}. Optional."""
+
+    def why_for(self, lang: str) -> str | None:
+        """The reason in this language, or None: never the text of another language."""
+        text = (self.why or {}).get(lang)
+        return text.strip() if text and text.strip() else None
 
     def prompt(self, lang: str) -> str:
         return self.text.get(lang) or self.text.get("fr") or next(iter(self.text.values()))
@@ -124,6 +134,7 @@ class Questionnaire:
     steps: list[Step]
     checks: list[dict[str, Any]] = field(default_factory=list)
     audio_id: str | None = None      # répertoire audio emprunté (vague composée)
+    title: dict[str, str] = field(default_factory=dict)   # name shown to people, optional
 
     # ---------- accès ----------
 
@@ -159,6 +170,9 @@ class Questionnaire:
         """
         texte = (self.prompts.get(key) or {}).get(lang)
         return texte.strip() if texte and texte.strip() else None
+
+    def title_for(self, lang: str) -> str:
+        return self.title.get(lang) or self.title.get("en") or self.id
 
     def step(self, step_id: str) -> Step | None:
         for s in self.steps:
@@ -224,6 +238,8 @@ class Questionnaire:
                     raking_var=sd.get("raking_var"),
                     corpus_eligible=bool(sd.get("corpus_eligible", True)),
                     indicator=sd.get("indicator"),
+                    why=sd.get("why"),
+                    number_phrases=sd.get("number_phrases"),
                 )
             )
         q = cls(
@@ -238,6 +254,7 @@ class Questionnaire:
             steps=steps,
             checks=raw.get("checks", []),
             audio_id=raw.get("audio_id"),
+            title=raw.get("title") or {},
         )
         q.validate()
         return q

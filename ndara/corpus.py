@@ -29,32 +29,89 @@ from .models import CorpusItem, Interview, Turn, new_id
 
 _PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("TEL", re.compile(r"(?<!\d)(?:\+?\d[\s.\-]?){6,}\d(?!\d)")),
-    ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")),
+    ("EMAIL", re.compile(r"[\w.+-]{1,64}@[\w-]+\.[\w.]+")),
     ("NOM", re.compile(
         r"(?:je m'?appelle|mon nom est|c'est|my name is|ខ្ញុំឈ្មោះ)\s+([^\s,.;]+(?:\s+[^\s,.;]+)?)",
         re.IGNORECASE)),
 ]
 
 
-def redact_text(text: str) -> str:
+# The patterns of a live call. Speech recognition writes the same thing in many ways: a phone number
+# may come as "(415) 555-2671", as "4, 1, 5, ...", in words, or half and half. No answer needs seven
+# digits in a row. "Hundred" and "thousand" are left out of the words: they are said in amounts, not
+# in phone numbers.
+_DIGIT_WORDS = "|".join(
+    "zero oh one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+    "fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty "
+    "ninety double triple zéro un deux trois quatre cinq sept huit neuf dix onze douze treize "
+    "quatorze quinze seize vingt vingts trente quarante cinquante soixante".split())
+_DIGIT = rf"(?:\d|\b(?:{_DIGIT_WORDS})\b)"
+_CAPITAL = r"\b[A-ZÀ-ÖØ-Þ][\w'’-]{0,40}"
+
+_SPOKEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("TEL", re.compile(rf"[+(]*{_DIGIT}(?:[\s.,/()\-]{{0,3}}{_DIGIT}){{6,}}", re.IGNORECASE)),
+    # "John dot Smith at gmail dot com". The word before is often a part of the address.
+    ("EMAIL", re.compile(
+        r"\b(?:[\w.+-]{1,64}\s+)?[\w.+-]{1,64}"
+        r"(?:\s+(?:dot|point|underscore|dash|hyphen|tiret)\s+[\w-]{1,64}){0,4}"
+        r"\s+(?:at|arobase|@)\s+[\w-]{1,64}(?:(?:\s+(?:dot|point)\s+|\.)[a-z]{2,12}){1,3}\b",
+        re.IGNORECASE)),
+    # "1420 Maple Street", "fourteen twenty Maple Road": with capitals, any kind of street.
+    ("ADRESSE", re.compile(
+        rf"\b(?:\d{{1,5}}|(?i:(?:{_DIGIT_WORDS})(?:[\s-]+(?:{_DIGIT_WORDS})){{0,3}}))\s+"
+        rf"(?:{_CAPITAL}\s+){{1,3}}(?:Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Lane|Ln|Drive|Dr"
+        r"|Court|Ct|Place|Pl|Way|Terrace|Highway|Hwy)\b")),
+    # The same without capitals, for the plainest words only: "20 dollars on street food" stays.
+    ("ADRESSE", re.compile(
+        r"\b\d{1,5}\s+(?:(?!(?:the|an?|my|our|your|his|her|their|this|that|some|of|on|in|at|to|for"
+        r"|from|and|or|per|by|down|up|times?|days?|weeks?|months?|dollars?|bucks|euros?|cents?|"
+        r"blocks?|miles?|minutes?)\b)[\w'’-]+\s+){1,2}(?:street|avenue|boulevard)\b"
+        r"(?!\s+(?:food|vendors?|markets?|stalls?|sellers?))", re.IGNORECASE)),
+    ("ADRESSE", re.compile(
+        r"\b\d{1,4}(?:\s*(?:bis|ter))?,?\s+(?:rue|avenue|boulevard|allée|impasse|chemin|quai)\s+"
+        r"(?:(?:de|du|des|la|le|les)\s+|[dl]['’]\s*){0,2}[\w'’-]+"
+        rf"(?:\s+(?-i:{_CAPITAL}))*", re.IGNORECASE)),
+]
+
+# In a spoken answer, "c'est" is how a French speaker begins almost any sentence: "c'est le riz"
+# would become "c'est [NOM]" and the answer would be lost. Only the phrases that really announce a
+# name are kept. The weaker ones need a first and a last name: "I'm hungry" and "I'm Mexican" stay.
+_SPOKEN_NAMES = (
+    re.compile(r"(?:je m['’]?appelle|mon nom est|my name(?: is|['’]?s)|ខ្ញុំឈ្មោះ)\s+"
+               r"([^\s,.;]+(?:\s+[^\s,.;]+)?)", re.IGNORECASE),
+    re.compile(rf"\b(?i:I['’]?m|I am|this is|call me|je suis|ici|appelez[- ]moi)\s+"
+               rf"({_CAPITAL}(?:\s+{_CAPITAL}){{1,3}})"),
+    re.compile(rf"({_CAPITAL}(?:\s+{_CAPITAL}){{1,3}})\s+(?i:speaking|à l['’]appareil)\b"),
+)
+
+
+def redact_text(text: str, *, spoken_answer: bool = False) -> str:
     """Remplace les identifiants directs par des marqueurs, avant tout stockage.
 
     Le seuil sur les chiffres est à 7 chiffres consécutifs : un prix
     (« 1500 ») passe, un numéro de téléphone (9 chiffres au Cameroun) non.
+
+    `spoken_answer=True` (live voice line): numbers and e-mail addresses said in words and street
+    addresses are masked too, and "c'est" no longer announces a name. No list of patterns finds
+    every name: the owner of the line can still take a call off the page.
     """
     if not text:
         return ""
     out = text
-    for tag, pattern in _PATTERNS:
-        if tag == "NOM":
-            out = pattern.sub(lambda m: m.group(0).replace(m.group(1), f"[{tag}]"), out)
-        else:
+    if spoken_answer:
+        for tag, pattern in _SPOKEN_PATTERNS:
             out = pattern.sub(f"[{tag}]", out)
+    for tag, pattern in _PATTERNS:
+        if tag != "NOM":
+            out = pattern.sub(f"[{tag}]", out)
+            continue
+        for announced in _SPOKEN_NAMES if spoken_answer else (pattern,):
+            out = announced.sub(lambda m: m.group(0).replace(m.group(1), f"[{tag}]"), out)
     return out
 
 
 def count_redactions(original: str, redacted: str) -> int:
-    return len(re.findall(r"\[(?:TEL|EMAIL|NOM)\]", redacted or ""))
+    return len(re.findall(r"\[(?:TEL|EMAIL|NOM|ADRESSE)\]", redacted or ""))
 
 
 # --------------------------------------------------------------------------
@@ -122,6 +179,8 @@ class CorpusWriter:
     # -- retrait --
 
     def withdraw(self, respondent_hash: str) -> int:
+        if not respondent_hash:              # an erased interview: `corpus_items("")` is everyone
+            return 0
         items = self.store.corpus_items(respondent_hash)
         for it in items:
             p = Path(it["audio_path"])

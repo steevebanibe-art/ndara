@@ -10,3 +10,16 @@ jobs:
           python-version: "3.12"
       - name: 30 tests, bibliotheque standard uniquement
         run: python -m unittest discover -s tests -v
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-voice.txt
+      # Voice tests skip themselves when a package is missing. Here, a missing package must fail.
+      - name: The server and the SDK can be imported
+        run: python -c "import anthropic, ndara.voice.app"
+      - name: Voice tests, with fakes only (no network, no secret)
+        run: python -m unittest discover -s tests -p "test_voice_*.py" -v

@@ -1,7 +1,11 @@
 __pycache__/
 *.pyc
 .env
+.env.*
+!.env.example
+.venv/
 data/ndara.db*
+data/voice.db*
 data/corpus/audio/
 data/corpus/export/
 

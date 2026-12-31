@@ -973,7 +973,7 @@ class TestAppelEntrant(unittest.TestCase):
         srv, port = self._serveur()
         code, xml = self._poster(port, "/twiml/start?essai=1&lang=fr", {
             "CallSid": "CAentrant0001", "From": "+237690000001",
-            "To": "+16193041285", "Direction": "inbound", "CallStatus": "ringing"})
+            "To": "+12025550199", "Direction": "inbound", "CallStatus": "ringing"})
         self.assertEqual(code, 200)
         self.assertIn("<Response>", xml)
         # La toute première chose entendue est l'annonce, jamais une question.
@@ -983,22 +983,22 @@ class TestAppelEntrant(unittest.TestCase):
         srv, port = self._serveur()
         self._poster(port, "/twiml/start?essai=1&lang=fr", {
             "CallSid": "CAentrant0002", "From": "+237690000002",
-            "To": "+16193041285", "Direction": "inbound", "CallStatus": "ringing"})
+            "To": "+12025550199", "Direction": "inbound", "CallStatus": "ringing"})
         ivs = srv.APP.store.list_interviews()
         self.assertEqual(len(ivs), 1)
         iv = srv.APP.store.get_interview(ivs[0].id if hasattr(ivs[0], "id") else ivs[0])
-        self.assertNotIn("6193041285", str(iv.msisdn or ""))
+        self.assertNotIn("2025550199", str(iv.msisdn or ""))
 
     def test_en_sortant_le_repondant_reste_le_numero_compose(self):
         """La correction ne doit pas casser le sens qui marchait déjà."""
         srv, port = self._serveur()
         self._poster(port, "/twiml/start?essai=1&lang=fr", {
-            "CallSid": "CAsortant0003", "From": "+16193041285",
+            "CallSid": "CAsortant0003", "From": "+12025550199",
             "To": "+237690000003", "Direction": "outbound-api",
             "CallStatus": "in-progress"})
         ivs = srv.APP.store.list_interviews()
         iv = srv.APP.store.get_interview(ivs[0].id if hasattr(ivs[0], "id") else ivs[0])
-        self.assertNotIn("6193041285", str(iv.msisdn or ""))
+        self.assertNotIn("2025550199", str(iv.msisdn or ""))
 
 
 class TestAppelEntrant(unittest.TestCase):
@@ -1025,12 +1025,12 @@ class TestAppelEntrant(unittest.TestCase):
         "AccountSid": "AC00000000000000000000000000000000",
         "CallSid": "CA11111111111111111111111111111111",
         "CallStatus": "ringing", "Direction": "inbound", "ApiVersion": "2010-04-01",
-        "From": "+237658841523", "To": "+16193041285",
-        "Caller": "+237658841523", "Called": "+16193041285",
+        "From": "+237600000000", "To": "+12025550199",
+        "Caller": "+237600000000", "Called": "+12025550199",
         "FromCity": "", "FromState": "", "FromZip": "", "FromCountry": "CM",
         "CallerCity": "", "CallerState": "", "CallerZip": "", "CallerCountry": "CM",
-        "ToCity": "SAN DIEGO", "ToState": "CA", "ToZip": "", "ToCountry": "US",
-        "CalledCity": "SAN DIEGO", "CalledState": "CA", "CalledZip": "",
+        "ToCity": "WASHINGTON", "ToState": "DC", "ToZip": "", "ToCountry": "US",
+        "CalledCity": "WASHINGTON", "CalledState": "DC", "CalledZip": "",
         "CalledCountry": "US", "StirVerstat": "",
     }
 
@@ -1483,7 +1483,7 @@ class TestDiagnosticTelephonie(unittest.TestCase):
         """Un Twilio de papier : chaque URL rend ce qu'on lui a dit de rendre."""
         from ndara.providers.telephony import TwilioTelephony
         tel = TwilioTelephony(sid="AC" + "0" * 32, token="t" * 32,
-                              from_number="+17372508034",
+                              from_number="+12025550100",
                               webhook_base="https://exemple.test")
 
         def lire(url: str):
@@ -1537,7 +1537,7 @@ class TestDiagnosticTelephonie(unittest.TestCase):
                                 ".json": self.COMPTE})
         res = tel.verifier()
         self.assertEqual(res["numero_source"], "inconnu du compte")
-        self.assertTrue(any("+17372508034" in e for e in res["ennuis"]))
+        self.assertTrue(any("+12025550100" in e for e in res["ennuis"]))
 
     BRANCHE = {"incoming_phone_numbers":
                [{"voice_url": "https://exemple.test/twiml/start"}]}
@@ -1645,7 +1645,7 @@ class TestDiagnosticTelephonie(unittest.TestCase):
                 "high_risk_tollfraud_numbers_enabled": True,
                 "high_risk_special_numbers_enabled": False},
             ".json": self.COMPTE})
-        res = tel.verifier(["CM"], "+237658841523")
+        res = tel.verifier(["CM"], "+237650000000")
         cm = res["pays"]["CM"]
         self.assertTrue(cm["ordinaires"])
         self.assertTrue(cm["plages_signalees"])
@@ -1667,7 +1667,7 @@ class TestDiagnosticTelephonie(unittest.TestCase):
                 "high_risk_tollfraud_numbers_enabled": True,
                 "high_risk_special_numbers_enabled": False},
             ".json": self.COMPTE})
-        res = tel.verifier(["CM"], "+237658841523")
+        res = tel.verifier(["CM"], "+237600000000")
         self.assertFalse(res["pays"]["CM"]["numero_dans_prefixe_special"])
         self.assertEqual(res["ennuis"], [])
 
@@ -1687,7 +1687,7 @@ class TestDiagnosticTelephonie(unittest.TestCase):
         self.assertIsNone(store.dernier_refus_appel(),
                           "un appel accepte n'est pas un refus")
         store.log("telephony_appel_essai", None, ok=False,
-                  erreur="HTTP 400 . 21216 . Account not allowed to call +237658841523")
+                  erreur="HTTP 400 . 21216 . Account not allowed to call +237600000000")
         refus = store.dernier_refus_appel()
         self.assertIsNotNone(refus)
         self.assertIn("21216", refus["erreur"])

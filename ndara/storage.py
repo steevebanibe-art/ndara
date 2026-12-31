@@ -307,6 +307,33 @@ class Store:
         self.conn.commit()
 
     @_serialise
+    def events_since(self, since: str, kinds: Iterable[str]) -> list[dict[str, Any]]:
+        """Log lines of these kinds written at or after `since` (ISO time), oldest first.
+
+        The voice line rebuilds its call counters from here after a restart.
+        """
+        wanted = list(kinds)
+        if not wanted:
+            return []
+        rows = self.conn.execute(
+            "SELECT at, kind, interview_id, payload FROM events WHERE at >= ? AND kind IN "
+            f"({','.join('?' * len(wanted))}) ORDER BY id", (since, *wanted)).fetchall()
+        return [{"at": r["at"], "kind": r["kind"], "interview_id": r["interview_id"],
+                 "payload": json.loads(r["payload"] or "{}")} for r in rows]
+
+    @_serialise
+    def forget_events(self, kinds: Iterable[str], before: str) -> int:
+        """Delete the log lines of these kinds written before this moment (ISO time)."""
+        wanted = list(kinds)
+        if not wanted:
+            return 0
+        cur = self.conn.execute(
+            f"DELETE FROM events WHERE at < ? AND kind IN ({','.join('?' * len(wanted))})",
+            (before, *wanted))
+        self.conn.commit()
+        return cur.rowcount
+
+    @_serialise
     def dernier_refus_appel(self) -> dict[str, Any] | None:
         """Le dernier appel que l'operateur a refuse, s'il y en a un.
 

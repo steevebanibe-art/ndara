@@ -78,6 +78,13 @@ function rendreTelephonie(t) {
   }
 
   el("tel-etat").innerHTML = html;
+  el("cle-bloc").style.display = t.cle_exigee ? "" : "none";
+  el("cle-etat").textContent = t.cle_reglee
+    ? "Exigée pour passer un appel ou arrêter une campagne, parce que chaque appel coûte de "
+      + "l'argent. C'est la valeur de NDARA_ADMIN_TOKEN, réglée sur le serveur. Elle reste dans "
+      + "cet onglet et s'oublie quand vous le fermez."
+    : "Aucun appel ne partira : la variable NDARA_ADMIN_TOKEN n'est pas réglée sur le serveur, "
+      + "ou fait moins de 16 caractères. Réglez-la, puis entrez-la ici.";
   el("btn-camp").disabled = !prete || !!c.active;
   el("btn-camp-stop").disabled = !c.active;
   if (c.active) {
@@ -522,11 +529,11 @@ function rendreDirect(p) {
     const av = Math.round((l.progression || 0) * 100);
     return `<tr>
       <td class="mono">…${l.id}</td>
-      <td>${ETIQ_CANAL[l.canal] || l.canal || "-"}</td>
-      <td class="mono">${l.strate || "-"}</td>
-      <td>${ETAPES_SYS[l.etape] || l.etape || "-"}</td>
+      <td>${ETIQ_CANAL[l.canal] || echapper(l.canal || "-")}</td>
+      <td class="mono">${echapper(l.strate || "-")}</td>
+      <td>${ETAPES_SYS[l.etape] || echapper(l.etape || "-")}</td>
       <td><div class="mini"><i style="width:${av}%"></i></div><span class="num">${av} %</span></td>
-      <td>${l.methode || "-"}</td>
+      <td>${echapper(l.methode || "-")}</td>
       <td class="num">${l.age == null ? "-" : l.age + " s"}</td>
     </tr>`;
   }).join("");
@@ -638,6 +645,22 @@ el("btn-wave").onclick = async () => {
   }
 };
 
+/* The admin token goes in a header, never in an address, which ends up in logs. It is kept for this
+ * tab only: a page that is reloaded still has it, a computer that is shared does not. */
+const CLE = "ndara-cle-admin";
+try { el("cle-admin").value = sessionStorage.getItem(CLE) || ""; } catch (_) { /* no storage */ }
+el("cle-admin").oninput = () => {
+  try { sessionStorage.setItem(CLE, el("cle-admin").value); } catch (_) { /* no storage */ }
+};
+
+/* An order to the telephone line: place calls, or stop them. */
+const commander = (route, corps) => fetch(route, {
+  method: "POST",
+  headers: { "Content-Type": "application/json",
+             "X-NDARA-Admin-Token": el("cle-admin").value.trim() },
+  body: JSON.stringify(corps),
+}).then((x) => x.json()).catch(() => ({ lance: false, arret: false, raison: "réseau" }));
+
 el("btn-camp").onclick = async () => {
   const n = Number(el("camp-n").value);
   if (!confirm(
@@ -648,10 +671,7 @@ el("btn-camp").onclick = async () => {
   el("btn-camp").disabled = true;
   el("camp-fill").style.width = "0%";
   el("camp-state").textContent = "Tirage de la base de sondage…";
-  const r = await fetch("/api/campagne", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ n, simultanes: 3 }),
-  }).then((x) => x.json()).catch(() => ({ lance: false, raison: "réseau" }));
+  const r = await commander("/api/campagne", { n, simultanes: 3 });
   if (!r.lance) {
     el("btn-camp").disabled = false;
     el("camp-state").textContent = "Campagne refusée : " + (r.raison || "");
@@ -659,8 +679,10 @@ el("btn-camp").onclick = async () => {
 };
 
 el("btn-camp-stop").onclick = async () => {
-  await fetch("/api/campagne/arret", { method: "POST" });
-  el("camp-state").textContent = "Arrêt demandé. Les appels déjà en ligne vont au bout.";
+  const r = await commander("/api/campagne/arret", {});
+  el("camp-state").textContent = r.arret
+    ? "Arrêt demandé. Les appels déjà en ligne vont au bout."
+    : "Arrêt refusé, la campagne continue : " + (r.raison || "");
 };
 
 /* Demander à l'opérateur tout ce qu'un appel exige, sans passer d'appel.
@@ -770,10 +792,7 @@ el("btn-essai").onclick = async () => {
   }
   el("btn-essai").disabled = true;
   el("essai-etat").textContent = "Composition…";
-  const r = await fetch("/api/appel", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ numero }),
-  }).then((x) => x.json()).catch(() => ({ lance: false, raison: "réseau" }));
+  const r = await commander("/api/appel", { numero });
   el("btn-essai").disabled = false;
   if (r.lance) {
     el("essai-etat").textContent =

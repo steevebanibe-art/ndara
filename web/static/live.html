@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDARA live: a phone survey by an AI interviewer</title>
+<meta name="description" content="Call a phone number, talk to an AI interviewer, and watch your answers arrive on this page.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23122127%27/%3E%3Crect x=%274%27 y=%2715%27 width=%2724%27 height=%272%27 fill=%27%23d53a1b%27/%3E%3Ccircle cx=%278%27 cy=%2722%27 r=%271.6%27 fill=%27%23d6dcdc%27/%3E%3Ccircle cx=%2716%27 cy=%2722%27 r=%271.6%27 fill=%27%23d6dcdc%27/%3E%3Ccircle cx=%2724%27 cy=%2722%27 r=%271.6%27 fill=%27%23d6dcdc%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Martian+Mono:wght@300;500&amp;display=swap">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/live.css">
+<script src="/static/live.js" defer></script>
+</head>
+<body class="live">
+<a class="skip" href="#conversation">Skip to the conversation</a>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <h1>NDARA</h1>
+      <span class="tag">phone surveys by an AI interviewer</span>
+    </div>
+    <nav class="nav" aria-label="On this page">
+      <a href="#conversation">Conversation</a>
+      <a href="#speed">Response time</a>
+      <a href="#results">Results</a>
+      <a href="#words">Your words</a>
+    </nav>
+  </header>
+
+  <main>
+
+    <section class="invite" aria-labelledby="invite-title">
+      <h2 id="invite-title">Call, talk, and watch your answers arrive here.</h2>
+      <p class="number" id="number"><span>Loading the phone number.</span></p>
+      <p class="line-state" id="line" role="status"></p>
+      <p class="jump" id="jump" hidden><a href="#conversation">A call is in progress. Follow it
+        here.</a></p>
+      <div class="invite-text">
+        <p>NDARA is an AI interviewer. It asks a few short questions about the cost of food, in
+          English or in French. It takes about three minutes.</p>
+        <p>You can cut in, change an earlier answer, ask why a question is asked, skip it, or use
+          the keypad.</p>
+      </div>
+      <noscript><p class="vide">This page needs JavaScript to follow the calls.</p></noscript>
+    </section>
+
+    <section id="conversation" aria-labelledby="conversation-title">
+      <h2 class="section" id="conversation-title">The conversation
+        <span class="pouls wait" id="feed" role="status">connecting</span></h2>
+      <div class="calls-row">
+        <ul class="calls" id="calls" aria-label="Last calls"></ul>
+        <button type="button" class="act ghost" id="newest" hidden>Back to the newest call</button>
+      </div>
+
+      <div class="split">
+        <div class="said">
+          <div class="side-head">
+            <h3 class="sub">What is said</h3>
+            <p class="call-state"><span id="call-state"></span> <span id="call-time"></span></p>
+          </div>
+          <p class="talk-note" id="talk-note" role="status" hidden></p>
+          <div class="talk" id="talk" role="log" aria-label="What is said" tabindex="0">
+            <ol id="lines"></ol>
+          </div>
+          <button type="button" class="latest" id="latest" hidden>Go to the last line</button>
+          <p class="key"><i class="tick" aria-hidden="true"></i> The caller cut in here. The
+            <span class="lost">faded words</span> were never heard. Questions are read word for
+            word from the questionnaire. Lines marked <span class="mark">model</span> are the
+            AI&rsquo;s own words.</p>
+        </div>
+
+        <div class="written">
+          <span class="cursor" id="cursor" aria-hidden="true"></span>
+          <div class="side-head">
+            <h3 class="sub">What is written down</h3>
+            <p class="call-state" id="survey"></p>
+          </div>
+          <ol class="record" id="record"></ol>
+          <p class="key">An answer is written only when the caller&rsquo;s own words, or a key,
+            support it. The model proposes, the survey engine checks and decides.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="speed" aria-labelledby="speed-title">
+      <h2 class="section" id="speed-title">Response time</h2>
+      <p class="chapo">From the caller&rsquo;s last words, or last key, to the first words sent
+        back. Measured on our server for every turn.</p>
+
+      <div class="last" id="last"></div>
+
+      <table class="times" role="table">
+        <caption class="sr">Response time by who read the answer</caption>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Read by</th>
+            <th role="columnheader" scope="col" class="scale"><span class="sr">Every turn</span>
+              <span id="axis" aria-hidden="true"></span></th>
+            <th role="columnheader" scope="col">Median</th>
+            <th role="columnheader" scope="col">95% under</th>
+          </tr>
+        </thead>
+        <tbody id="times" role="rowgroup"></tbody>
+      </table>
+      <p class="pointed"><span id="legend">Each thin mark is one turn, and the red one is the last.
+        Half of the turns are faster than the thick mark, and 95% are faster than the
+        bracket.</span><span id="pointed" hidden></span></p>
+
+      <div class="chiffres" id="counters"></div>
+
+      <p class="unseen"><strong>What we cannot measure.</strong> Our server does not see how long
+        Twilio waits to be sure that the caller has finished, nor the moment when the voice
+        starts. For reference, Twilio publishes these targets for its platform:
+        <span id="turn-gap">885</span> ms between two turns (1,100 ms at most), and
+        <span id="mouth-to-ear">1,115</span> ms from mouth to ear. They are Twilio&rsquo;s
+        figures, not our results.</p>
+    </section>
+
+    <section id="results" aria-labelledby="results-title">
+      <h2 class="section" id="results-title">Results so far</h2>
+      <p class="chapo"><strong>Demo calls, not a representative sample.</strong>
+        <span id="results-n"></span></p>
+      <ul class="results" id="result-list"></ul>
+    </section>
+
+    <section id="words" aria-labelledby="words-title">
+      <h2 class="section" id="words-title">What happens to your words</h2>
+      <div class="columns">
+        <p><strong>Who hears them.</strong> Twilio carries the call, and its speech providers turn
+          your voice into text. The text then goes to Anthropic, whose model Claude reads it, even
+          what you say before you agree to take part. Anthropic keeps these requests for 30
+          days.</p>
+        <p><strong>What this page shows.</strong> What you say once you have agreed to take part,
+          and your answers. What you say before that is neither saved nor shown. Never your phone
+          number: we only keep a code made from it, to limit repeated calls. The results quote
+          your own words only after a person has read them.</p>
+        <p><strong>How to delete them.</strong> Say &ldquo;delete my answers&rdquo; at any time
+          during the call. Our copy is erased, the call leaves this page, and the code made from
+          your number goes within 24 hours. After the call, ask <span id="contact">the owner of
+          this line</span> and give the reference of the call (<span id="reference">it begins with
+          c_</span>).</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    <span id="made-with">Built on Twilio ConversationRelay and Claude.</span>
+    These demo calls are kept apart from the surveys that NDARA publishes.
+  </footer>
+
+</div>
+</body>
+</html>

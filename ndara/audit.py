@@ -167,10 +167,11 @@ def _check_holds(check: dict[str, Any], codes: dict[str, Any]) -> bool:
             return rv == right["equals"]
         if "not_equals" in right:
             return rv != right["not_equals"]
+        # "Don't know" and a refusal are not numbers: they cannot contradict a bound.
         if "max" in right:
-            return isinstance(rv, (int, float)) and rv <= right["max"]
+            return not isinstance(rv, (int, float)) or rv <= right["max"]
         if "min" in right:
-            return isinstance(rv, (int, float)) and rv >= right["min"]
+            return not isinstance(rv, (int, float)) or rv >= right["min"]
     if kind == "ratio_max":
         a, b = codes.get(check["numerator"]), codes.get(check["denominator"])
         if not isinstance(a, (int, float)) or not isinstance(b, (int, float)) or b == 0:
@@ -206,7 +207,8 @@ def item_report(q: Questionnaire, turns: Iterable[Turn]) -> list[dict[str, Any]]
 
     out = []
     for step in q.steps:
-        ts = [t for t in by_step.get(step.id, []) if t.code != CODE_SKIPPED]
+        # None: an answer the caller corrected, then whose question no longer applied.
+        ts = [t for t in by_step.get(step.id, []) if t.code not in (CODE_SKIPPED, None)]
         if not ts:
             continue
         n = len(ts)

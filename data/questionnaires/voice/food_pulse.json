@@ -1,0 +1,352 @@
+{
+  "id": "food_pulse",
+  "version": "1.3",
+  "title": {
+    "en": "Food cost pulse",
+    "fr": "Le coût de l'alimentation"
+  },
+  "country": "US",
+  "currency": "USD",
+  "languages": ["en", "fr"],
+  "consent_version": "1.1",
+  "_note": "Questionnaire of the live voice line (python -m ndara.voice). Fixed wording: the model never rephrases a question. Texts are written for the ear: numbers in words, no key instructions. Changing a text means changing the version. No 'calibrage' prompt here: on the phone channel it would add a practice turn. This folder is not listed by web/server.py.",
+  "incentive": {},
+  "prompts": {
+    "announce": {
+      "en": "Hello, this is Ndara. I'm an A.I. interviewer, not a person.",
+      "fr": "Bonjour, ici Ndara. Je suis une intelligence artificielle, pas une personne."
+    },
+    "consent_survey": {
+      "en": "I have eight short questions on food, about three minutes. Your words appear live on our public page, never your phone number. You can stop at any time. Do you agree to take part?",
+      "fr": "J'ai huit questions courtes sur l'alimentation, environ trois minutes. Vos paroles s'affichent en direct sur notre page publique, jamais votre numéro de téléphone. Vous pouvez arrêter à tout moment. Acceptez-vous de participer ?"
+    },
+    "consent_corpus": {
+      "en": "Do you agree that the recording of your voice be kept to improve voice technology? This is optional. Yes or no.",
+      "fr": "Acceptez-vous que l'enregistrement de votre voix soit gardé pour améliorer les technologies vocales ? C'est facultatif. Oui ou non."
+    },
+    "consent_corpus_ack": {
+      "en": "Noted. Let's begin.",
+      "fr": "C'est noté. Commençons."
+    },
+    "relance_unclear": {
+      "en": "Sorry, I didn't get that.",
+      "fr": "Pardon, je n'ai pas bien compris."
+    },
+    "relance_dtmf": {
+      "en": "I still didn't get that. You can use the keys of your phone.",
+      "fr": "Je n'ai toujours pas compris. Vous pouvez utiliser les touches de votre téléphone."
+    },
+    "thanks": {
+      "en": "That's it, thanks so much! Your answers now count in the results on our page. Bye!",
+      "fr": "Et voilà, merci beaucoup ! Vos réponses comptent maintenant dans les résultats de notre page. Au revoir !"
+    },
+    "refusal_ack": {
+      "en": "That's fine. We did not save or show your words. Thank you for calling, and goodbye.",
+      "fr": "Très bien. Nous n'avons ni gardé ni affiché vos paroles. Merci d'avoir appelé, et au revoir."
+    },
+    "withdrawal": {
+      "en": "Your withdrawal code is {code}.",
+      "fr": "Votre code de retrait est {code}."
+    },
+    "yes_label": {
+      "en": "yes",
+      "fr": "oui"
+    },
+    "no_label": {
+      "en": "no",
+      "fr": "non"
+    }
+  },
+  "steps": [
+    {
+      "id": "household_size",
+      "type": "numeric",
+      "unit": null,
+      "min": 1,
+      "max": 20,
+      "plausible": [1, 12],
+      "expected_seconds": 7,
+      "min_seconds": 1.0,
+      "text": {
+        "en": "How many people live in your household, counting yourself?",
+        "fr": "Combien de personnes vivent dans votre foyer, vous compris ?"
+      },
+      "text_court": {
+        "en": "So, how many people live in your household, with you?",
+        "fr": "Alors, combien de personnes dans votre foyer, avec vous ?"
+      },
+      "why": {
+        "en": "A food budget only makes sense next to the number of people it feeds.",
+        "fr": "Un budget de nourriture ne veut rien dire si l'on ne sait pas combien de personnes il fait vivre."
+      },
+      "number_phrases": {
+        "en": {"just me": 1, "only me": 1, "just myself": 1, "live alone": 1, "living alone": 1, "by myself": 1, "on my own": 1},
+        "fr": {"juste moi": 1, "que moi": 1, "moi seul": 1, "moi seule": 1, "vis seul": 1, "vis seule": 1, "habite seul": 1, "habite seule": 1, "tout seul": 1, "toute seule": 1}
+      }
+    },
+    {
+      "id": "main_shop",
+      "type": "single_choice",
+      "expected_seconds": 10,
+      "min_seconds": 1.0,
+      "text": {
+        "en": "Where do you buy most of your food: a supermarket, an open-air market, a small neighborhood shop, or somewhere else?",
+        "fr": "Où achetez-vous l'essentiel de votre nourriture : au supermarché, au marché, dans une petite boutique de quartier, ou ailleurs ?"
+      },
+      "text_court": {
+        "en": "So, where do you mostly buy your food: supermarket, market, small shop, or somewhere else?",
+        "fr": "Alors, vous achetez surtout où : supermarché, marché, petite boutique, ou ailleurs ?"
+      },
+      "why": {
+        "en": "Prices move differently in big stores and small shops, so we compare them.",
+        "fr": "Les prix ne bougent pas de la même façon dans les grandes surfaces et dans les petites boutiques, alors nous les comparons."
+      },
+      "options": [
+        {
+          "code": "supermarket",
+          "dtmf": "1",
+          "labels": {
+            "en": ["supermarket", "supermarkets", "super market", "grocery store", "grocery stores", "big store", "superstore", "chain store", "walmart", "costco", "kroger", "target", "aldi", "trader joe's", "whole foods", "safeway", "publix", "sam's club"],
+            "fr": ["supermarché", "supermarchés", "super marché", "hypermarché", "grande surface", "grandes surfaces", "carrefour", "leclerc", "auchan", "lidl", "intermarché", "monoprix", "super u", "santa lucia", "mahima", "dovv"]
+          }
+        },
+        {
+          "code": "market",
+          "dtmf": "2",
+          "labels": {
+            "en": ["open-air market", "farmers market", "farmer's market", "street market", "outdoor market", "market", "markets"],
+            "fr": ["marché", "marchés", "marché en plein air", "marché de plein air"]
+          }
+        },
+        {
+          "code": "small_shop",
+          "dtmf": "3",
+          "labels": {
+            "en": ["small neighborhood shop", "neighborhood shop", "neighborhood store", "neighbourhood shop", "small shop", "small shops", "small store", "corner store", "corner shop", "convenience store", "local shop", "bodega"],
+            "fr": ["petite boutique de quartier", "boutique de quartier", "petite boutique", "petites boutiques", "boutique", "épicerie", "petit commerce", "commerce de quartier"]
+          }
+        },
+        {
+          "code": "other",
+          "dtmf": "4",
+          "labels": {
+            "en": ["somewhere else", "elsewhere", "online", "other"],
+            "fr": ["ailleurs", "autre part", "en ligne", "sur internet", "autre"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "food_spend_week",
+      "type": "numeric",
+      "unit": "dollars",
+      "min": 0,
+      "max": 3000,
+      "plausible": [10, 800],
+      "expected_seconds": 10,
+      "min_seconds": 1.0,
+      "text": {
+        "en": "About how much did your household spend on food in the last seven days, in whole dollars?",
+        "fr": "Ces sept derniers jours, à peu près combien de dollars votre foyer a-t-il dépensés en nourriture, sans les centimes ?"
+      },
+      "text_court": {
+        "en": "So, about how many dollars on food in the last seven days?",
+        "fr": "Alors, à peu près combien de dollars en nourriture ces sept derniers jours ?"
+      },
+      "why": {
+        "en": "It lets us work out the cost of food per person.",
+        "fr": "Cela permet de calculer ce que coûte la nourriture par personne."
+      },
+      "number_phrases": {
+        "en": {"nothing": 0, "not a cent": 0, "not a dollar": 0},
+        "fr": {"rien": 0, "rien du tout": 0, "pas un dollar": 0, "pas un sou": 0}
+      }
+    },
+    {
+      "id": "price_change",
+      "type": "single_choice",
+      "expected_seconds": 9,
+      "min_seconds": 1.0,
+      "text": {
+        "en": "And compared with three months ago, are you paying more for the same food, about the same, or less?",
+        "fr": "Et par rapport à il y a trois mois, payez-vous la même nourriture plus cher, à peu près pareil, ou moins cher ?"
+      },
+      "text_court": {
+        "en": "So, compared with three months ago: more, about the same, or less?",
+        "fr": "Alors, par rapport à il y a trois mois : plus cher, pareil, ou moins cher ?"
+      },
+      "why": {
+        "en": "What you pay today tells us sooner than published figures.",
+        "fr": "Ce que vous payez aujourd'hui nous renseigne plus vite que les chiffres officiels."
+      },
+      "options": [
+        {
+          "code": "more",
+          "dtmf": "1",
+          "labels": {
+            "en": ["more", "paying more", "much more", "higher", "more expensive", "gone up", "went up", "going up", "increased", "doubled", "tripled", "skyrocketed"],
+            "fr": ["plus cher", "plus chère", "plus", "beaucoup plus", "davantage", "augmenté", "en hausse", "monté", "grimpé", "doublé", "triplé"]
+          }
+        },
+        {
+          "code": "same",
+          "dtmf": "2",
+          "labels": {
+            "en": ["about the same", "the same", "same", "same price", "the same price", "no change", "hasn't changed", "haven't changed", "no difference", "unchanged"],
+            "fr": ["à peu près pareil", "pareil", "pareille", "la même chose", "le même prix", "au même prix", "même prix", "pas changé", "pas bougé", "inchangé"]
+          }
+        },
+        {
+          "code": "less",
+          "dtmf": "3",
+          "labels": {
+            "en": ["less", "paying less", "lower", "cheaper", "less expensive", "gone down", "went down", "going down", "decreased", "dropped"],
+            "fr": ["moins cher", "moins chère", "moins", "beaucoup moins", "baissé", "en baisse", "diminué"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ate_less",
+      "type": "yes_no",
+      "corpus_eligible": false,
+      "expected_seconds": 10,
+      "min_seconds": 1.0,
+      "text": {
+        "en": "Now, in the last thirty days, did anyone in your household eat less, or skip a meal, because food cost too much?",
+        "fr": "Ces trente derniers jours, est-ce que quelqu'un dans votre foyer a moins mangé, ou sauté un repas, parce que la nourriture coûtait trop cher ?"
+      },
+      "text_court": {
+        "en": "So, did anyone at home eat less or skip a meal because of the cost?",
+        "fr": "Alors, est-ce que quelqu'un chez vous a moins mangé, ou sauté un repas, à cause du prix ?"
+      },
+      "why": {
+        "en": "It is the most direct sign that prices have become a problem. You can skip it.",
+        "fr": "C'est le signe le plus direct que les prix sont devenus un problème. Vous pouvez passer cette question."
+      },
+      "options": [
+        {
+          "code": "yes",
+          "dtmf": "1",
+          "labels": {
+            "en": ["yes", "yeah", "yep", "yup", "sure", "correct", "we did", "I did", "she did", "he did", "they did"],
+            "fr": ["oui", "ouais", "bien sûr", "affirmatif", "effectivement", "c'est arrivé"]
+          }
+        },
+        {
+          "code": "no",
+          "dtmf": "2",
+          "labels": {
+            "en": ["no", "nope", "nah", "not at all", "never", "not really", "nobody", "no one", "none of us", "we didn't", "we did not", "I didn't", "I did not", "I don't think so", "not that I know of"],
+            "fr": ["non", "nan", "pas du tout", "négatif", "jamais", "pas vraiment", "ce n'est pas arrivé", "ça n'est pas arrivé", "je ne pense pas", "je ne crois pas", "pas que je sache"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cut_first",
+      "type": "single_choice",
+      "ask_if": {"step": "ate_less", "equals": "yes"},
+      "expected_seconds": 10,
+      "min_seconds": 1.0,
+      "text": {
+        "en": "What did you cut first: meat or fish, fruit and vegetables, basics like rice, or something else?",
+        "fr": "Qu'avez-vous réduit en premier : viande ou poisson, fruits et légumes, produits de base comme le riz, ou autre chose ?"
+      },
+      "text_court": {
+        "en": "So, what came first: meat or fish, fruit and vegetables, basics, or something else?",
+        "fr": "Alors, en premier : viande ou poisson, fruits et légumes, produits de base, ou autre chose ?"
+      },
+      "why": {
+        "en": "What people give up first tells us which foods need attention.",
+        "fr": "Ce à quoi les gens renoncent en premier nous dit quels aliments il faut surveiller."
+      },
+      "options": [
+        {
+          "code": "meat_fish",
+          "dtmf": "1",
+          "labels": {
+            "en": ["meat or fish", "meat and fish", "meat", "fish", "chicken", "beef", "pork", "seafood"],
+            "fr": ["viande ou poisson", "viande", "poisson", "poulet", "bœuf", "boeuf", "porc"]
+          }
+        },
+        {
+          "code": "fruit_veg",
+          "dtmf": "2",
+          "labels": {
+            "en": ["fruit and vegetables", "fruits and vegetables", "vegetables", "vegetable", "veggies", "fruit", "fruits"],
+            "fr": ["fruits et légumes", "légumes", "légume", "fruits", "fruit"]
+          }
+        },
+        {
+          "code": "staples",
+          "dtmf": "3",
+          "labels": {
+            "en": ["basics such as bread or rice", "basics", "bread or rice", "bread", "rice", "pasta", "staples"],
+            "fr": ["produits de base", "pain ou riz", "pain", "riz", "pâtes", "féculents"]
+          }
+        },
+        {
+          "code": "other",
+          "dtmf": "4",
+          "labels": {
+            "en": ["something else", "other", "snacks", "sweets"],
+            "fr": ["autre chose", "autre", "sucreries"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "veg_days",
+      "type": "numeric",
+      "unit": "days",
+      "min": 0,
+      "max": 7,
+      "expected_seconds": 8,
+      "min_seconds": 1.0,
+      "text": {
+        "en": "On how many of the last seven days did you eat fruit or vegetables?",
+        "fr": "Sur les sept derniers jours, combien de jours avez-vous mangé des fruits ou des légumes ?"
+      },
+      "text_court": {
+        "en": "So, how many days out of seven with fruit or vegetables?",
+        "fr": "Alors, combien de jours sur sept avec des fruits ou des légumes ?"
+      },
+      "why": {
+        "en": "It shows whether the quality of meals holds, not only the quantity.",
+        "fr": "Cela montre si la qualité des repas se maintient, pas seulement la quantité."
+      },
+      "number_phrases": {
+        "en": {"every day": 7, "everyday": 7, "every single day": 7, "each day": 7, "all week": 7, "daily": 7, "never": 0, "none": 0, "not once": 0, "not at all": 0},
+        "fr": {"tous les jours": 7, "chaque jour": 7, "toute la semaine": 7, "jamais": 0, "aucun": 0, "aucun jour": 0, "pas une fois": 0, "pas du tout": 0}
+      }
+    },
+    {
+      "id": "hardest_food",
+      "type": "open_short",
+      "expected_seconds": 10,
+      "min_seconds": 1.0,
+      "text": {
+        "en": "Last one: which food has become the hardest for you to afford?",
+        "fr": "Dernière question : quel aliment est devenu le plus difficile à acheter pour vous ?"
+      },
+      "text_court": {
+        "en": "So, which food is now the hardest for you to afford?",
+        "fr": "Alors, quel aliment est le plus difficile à acheter aujourd'hui ?"
+      },
+      "why": {
+        "en": "Your own words can point to something our list missed.",
+        "fr": "Vos propres mots peuvent signaler quelque chose que notre liste a oublié."
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "chk_fruit_veg",
+      "type": "implies",
+      "_note": "Someone who cut down on fruit and vegetables first did not eat some every single day.",
+      "if": {"step": "cut_first", "equals": "fruit_veg"},
+      "then": {"step": "veg_days", "max": 6}
+    }
+  ]
+}
